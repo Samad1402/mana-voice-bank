@@ -1,87 +1,125 @@
-name: Generate Ultra-Natural Studio Persian Audio Bank
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+استودیو هوشمند ماناسیستم تبریز ۲۰۲۶
+طراحی، فرمولاسیون صوتی و معماری: مهندس صمد مرامی 🦅
+تولید بانک صوتی استودیویی بدون حرف «و» - تلفظ اختصاصی «او»
+"""
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
+import asyncio
+import os
+import io
+import edge_tts
+from pydub import AudioSegment
+from pydub.silence import detect_leading_silence
 
-permissions:
-  contents: write
+VOICE = "fa-IR-DilaraNeural"
+RATE = "+18%"   # سرعت تند و ژورنالیستی گوینده
+PITCH = "+1Hz"
 
-jobs:
-  build-audio:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+AUDIO_DIR = os.path.join(os.path.dirname(__file__), "audio")
+os.makedirs(AUDIO_DIR, exist_ok=True)
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
+# دیکشنری واژگان استودیویی - حذف کامل «و» و ثبت قطعی «او»
+PHRASES = {
+    # حروف و علائم ربط - اتصال پیوسته فقط با «او»
+    "o": "او",
+    "va": "او",       # جهت پوشش کامل نسخه‌های قبلی تا هیچ‌وقت «وَ» ادا نشود
+    
+    # مقادیر و دسته‌ها
+    "sefr": "صفر",
+    "yek": "یک",
+    "do": "دو",
+    "se": "سه",
+    "chahar": "چهار",
+    "panj": "پنج",
+    "shesh": "شش",
+    "haft": "هفت",
+    "hasht": "هشت",
+    "noh": "نه",
+    "dah": "ده",
+    "yazdah": "یازده",
+    "davazdah": "دوازده",
+    "sizdah": "سیزده",
+    "chahardah": "چهارده",
+    "panzdah": "پانزده",
+    "shanzdah": "شانزده",
+    "hefdah": "هفده",
+    "hejdah": "هجده",
+    "noozdah": "نوزده",
+    
+    # دهگان‌ها
+    "bist": "بیست",
+    "si": "سی",
+    "chehel": "چهل",
+    "panjah": "پنجاه",
+    "shast": "شصت",
+    "haftad": "هفتاد",
+    "hashtad": "هشتاد",
+    "navad": "نود",
+    
+    # صدگان‌ها
+    "sad": "صد",
+    "divist": "دویست",
+    "sisad": "سیصد",
+    "chaharsad": "چهارصد",
+    "pansad": "پانصد",
+    "sheshsad": "ششصد",
+    "haftsad": "هفتصد",
+    "hashtsad": "هشتصد",
+    "nohsad": "نهصد",
+    
+    # مقیاس‌های عددی و پولی
+    "hezar": "هزار",
+    "million": "میلیون",
+    "milliard": "میلیارد",
+    "trillion": "تریلیون",
+    "toman": "تومان",
+    "rial": "ریال",
+    
+    # کلیدواژه‌های سیستمی و اعلان‌ها
+    "mablagh": "مبلغ",
+    "mojoodi": "موجودی",
+    "daryaft_shod": "دریافت شد",
+    "variz_shod": "واریز شد",
+    "bardasht_shod": "برداشت شد",
+    "khataye_ertebat": "خطای ارتباط با سامانه",
+    "amaliat_movafagh": "عملیات با موفقیت انجام شد",
+    "d1_hamgam": "دیتابیس ابری همگام است",
+    "taeed": "تایید"
+}
 
-      - name: Install Edge-TTS Engine
-        run: pip install edge-tts
+def trim_audio_silence(audio_seg, silence_thresh=-42.0):
+    start_trim = detect_leading_silence(audio_seg, silence_threshold=silence_thresh)
+    end_trim = detect_leading_silence(audio_seg.reverse(), silence_threshold=silence_thresh)
+    duration = len(audio_seg)
+    trimmed = audio_seg[start_trim:duration - end_trim]
+    return trimmed if len(trimmed) > 40 else audio_seg
 
-      - name: Generate Broadcast Grade Audio Snippets
-        run: |
-          mkdir -p audio
-          python - << 'EOF'
-          import asyncio
-          import edge_tts
+async def generate_token(filename, text):
+    out_path = os.path.join(AUDIO_DIR, f"{filename}.mp3")
+    tts = edge_tts.Communicate(text=text, voice=VOICE, rate=RATE, pitch=PITCH)
+    
+    mp3_data = bytearray()
+    async for chunk in tts.stream():
+        if chunk["type"] == "audio":
+            mp3_data.extend(chunk["data"])
+            
+    audio = AudioSegment.from_file(io.BytesIO(mp3_data), format="mp3")
+    trimmed = trim_audio_silence(audio)
+    
+    # برای کلمه ربط «او»، انتهای صدا کمی نرم‌تر و کوتاه تنظیم می‌شود تا بدون فاصله به عدد بعدی بچسبد
+    if filename in ["o", "va"]:
+        trimmed = trimmed[:min(len(trimmed), 220)]
+        
+    trimmed.export(out_path, format="mp3", bitrate="128k")
+    print(f" [OK] {filename}.mp3 -> '{text}' ({len(trimmed)}ms)")
 
-          # صدای رسمی گوینده برتر زن فارسی (دلارا - استودیو مجری)
-          VOICE = "fa-IR-DilaraNeural"
-          
-          # تنظیم آکسان، زیروبمی و ریتم گویندگی مجری اخبار اقتصادی (+14% شتاب گفتار)
-          RATE = "+14%"
-          PITCH = "+1Hz"
+async def main():
+    print(" شروع ضبط فرکانس‌های صوتی استودیویی ماناسیستم تبریز (بدون حرف و - تلفظ قطعی او)...")
+    tasks = [generate_token(fn, txt) for fn, txt in PHRASES.items()]
+    await asyncio.gather(*tasks)
+    print(" تمام توکن‌ها با موفقیت تولید و سکوت‌های اضافی قیچی شدند.")
 
-          # بانک قطعات صوتی با لحن شیوای فارسی (تلفظ «اُ» برای حرف عطف)
-          words = {
-              # اعداد پایه
-              "0": "صفر", "1": "یک", "2": "دو", "3": "سه", "4": "چهار", "5": "پنج",
-              "6": "شش", "7": "هفت", "8": "هشت", "9": "نه", "10": "ده",
-              "11": "یازده", "12": "دوازده", "13": "سیزده", "14": "چهارده", "15": "پانزده",
-              "16": "شانزده", "17": "هفده", "18": "هجده", "19": "نوزده",
-              
-              # دهگان‌ها و صدگان‌ها
-              "20": "بیست", "30": "سی", "40": "چهل", "50": "پنجاه",
-              "60": "شصت", "70": "هفتاد", "80": "هشتاد", "90": "نود",
-              "100": "یکصد", "200": "دویست", "300": "سیصد", "400": "چهارصد", "500": "پانصد",
-              "600": "ششصد", "700": "هفتصد", "800": "هشتصد", "900": "نهصد",
-              
-              # مقیاس‌های پولی و پیوند روان «اُ» به جای «وَ»
-              "hezar": "هزار", "million": "میلیون", "milliard": "میلیارد",
-              "toman": "تومان", "rial": "ریال",
-              "va": "اُ", # تلفظ آکوستیک دقیق رابط «او / اُ» مجری صداوسیما
-              
-              # رویدادهای رسمی ۱۸ سامانه
-              "welcome": "خوش آمدید",
-              "login_success": "ورود به سامانه با موفقیت انجام شد",
-              "access_denied": "رمز عبور نادرست است",
-              "d1_synced": "اطلاعات با موفقیت در پایگاه داده ابری ثبت گردید",
-              "car_registered": "خودرو با موفقیت در نمایشگاه ثبت شد",
-              "inspection_ok": "برگه کارشناسی سلامت خودرو تایید گردید",
-              "installment_calc": "محاسبه اقساط ماهانه با موفقیت انجام شد",
-              "contract_signed": "مبایعه نامه رسمی معامله خودرو صادر گردید",
-              "factor_issued": "فاکتور رسمی با موفقیت صادر شد"
-          }
-
-          async def generate():
-              for key, text in words.items():
-                  file_path = f"audio/{key}.mp3"
-                  communicate = edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH)
-                  await communicate.save(file_path)
-                  print(f"مجری استودیو: {file_path} -> {text}")
-
-          asyncio.run(generate())
-          EOF
-
-      - name: Commit and Push Audio Files
-        run: |
-          git config --global user.name "ManaSystem Studio Bot"
-          git config --global user.email "studio@manaos.ir"
-          git add audio/*.mp3
-          git commit -m "Regenerate studio broadcast female voice [skip ci]" || echo "No changes to commit"
-          git push
+if __name__ == "__main__":
+    asyncio.run(main())
