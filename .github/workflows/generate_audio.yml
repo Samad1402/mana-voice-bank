@@ -11,10 +11,10 @@ permissions:
   contents: write
 
 jobs:
-  build-voice-bank:
+  build-voice:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Python
@@ -22,113 +22,82 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Install System Audio Tools & Dependencies
+      - name: Install System Audio Tools
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
           pip install edge-tts pydub
 
-      - name: Generate & Trim Studio Audio Tokens
+      - name: Generate Natural Continuous Persian Audio
         run: |
           python - << 'EOF'
-          import asyncio
-          import os
-          import io
-          import edge_tts
+          import asyncio, os, io, edge_tts
           from pydub import AudioSegment
           from pydub.silence import detect_leading_silence
-
-          VOICE = "fa-IR-DilaraNeural"
-          RATE = "+18%"
-          PITCH = "+1Hz"
 
           AUDIO_DIR = os.path.join(os.getcwd(), "audio")
           os.makedirs(AUDIO_DIR, exist_ok=True)
 
+          # لیست صوتی با لحن متصل و پیوسته «او»
           PHRASES = {
-              "sefr": "صفر",
-              "yek": "یک",
-              "do": "دو",
-              "se": "سه",
-              "chahar": "چهار",
-              "panj": "پنج",
-              "shesh": "شش",
-              "haft": "هفت",
-              "hasht": "هشت",
-              "noh": "نه",
-              "dah": "ده",
-              "yazdah": "یازده",
-              "davazdah": "دوازده",
-              "sizdah": "سیزده",
-              "chahardah": "چهارده",
-              "panzdah": "پانزده",
-              "shanzdah": "شانزده",
-              "hefdah": "هفده",
-              "hejdah": "هجده",
-              "noozdah": "نوزده",
-              "bist": "بیست",
-              "si": "سی",
-              "chehel": "چهل",
-              "panjah": "پنجاه",
-              "shast": "شصت",
-              "haftad": "هفتاد",
-              "hashtad": "هشتاد",
-              "navad": "نود",
-              "sad": "صد",
-              "divist": "دویست",
-              "sisad": "سیصد",
-              "chaharsad": "چهارصد",
-              "pansad": "پانصد",
-              "sheshsad": "ششصد",
-              "haftsad": "هفتصد",
-              "hashtsad": "هشتصد",
-              "nohsad": "نهصد",
-              "hezar": "هزار",
-              "million": "میلیون",
-              "milliard": "میلیارد",
-              "trillion": "تریلیون",
+              # اعداد مستقل
+              "sefr": "صفر", "yek": "یک", "do": "دو", "se": "سه", "chahar": "چهار",
+              "panj": "پنج", "shesh": "شش", "haft": "هفت", "hasht": "هشت", "noh": "نه",
+              "dah": "ده", "yazdah": "یازده", "davazdah": "دوازده", "sizdah": "سیزده",
+              "chahardah": "چهارده", "panzdah": "پانزده", "shanzdah": "شانزده", "hefdah": "هفده",
+              "hejdah": "هجده", "noozdah": "نوزده", "bist": "بیست", "si": "سی",
+              "chehel": "چهل", "panjah": "پنجاه", "shast": "شصت", "haftad": "هفتاد",
+              "hashtad": "هشتاد", "navad": "نود", "sad": "صد", "divist": "دویست",
+              "sisad": "سیصد", "chaharsad": "چهارصد", "pansad": "پانصد", "sheshsad": "ششصد",
+              "haftsad": "هفتصد", "hashtsad": "هشتصد", "nohsad": "نهصد",
+              "hezar": "هزار", "million": "میلیون", "milliard": "میلیارد", "trillion": "تریلیون",
               "toman": "تومان",
-              "rial": "ریال",
-              "mablagh": "مبلغ",
-              "mojoodi": "موجودی",
-              "daryaft_shod": "دریافت شد",
-              "variz_shod": "واریز شد",
-              "bardasht_shod": "برداشت شد",
-              "khataye_ertebat": "خطای ارتباط با سامانه",
-              "amaliat_movafagh": "عملیات با موفقیت انجام شد",
-              "d1_hamgam": "دیتابیس ابری همگام است",
-              "taeed": "تایید"
+
+              # اعداد پیوسته متصل به «او» (با لحن زنده و متصل رادیویی)
+              "yeko": "یک و", "doyo": "دو و", "seyo": "سه و", "chaharo": "چهار و",
+              "panjo": "پنج و", "shesho": "شش و", "hafto": "هفت و", "hashto": "هشت و", "noho": "نه و",
+              "daho": "ده و", "yazdaho": "یازده و", "davazdaho": "دوازده و", "sizdaho": "سیزده و",
+              "chahardaho": "چهارده و", "panzdaho": "پانزده و", "shanzdaho": "شانزده و",
+              "hefdaho": "هفده و", "hejdaho": "هجده و", "noozdaho": "نوزده و",
+              "bisto": "بیست و", "siyo": "سی و", "chehelo": "چهل و", "panjaho": "پنجاه و",
+              "shasto": "شصت و", "haftado": "هفتاد و", "hashtado": "هشتاد و", "navado": "نود و",
+              "sado": "صد و", "divisto": "دویست و", "sisado": "سیصد و", "chaharsado": "چهارصد و",
+              "pansado": "پانصد و", "sheshsado": "ششصد و", "haftsado": "هفتصد و",
+              "hashtsado": "هشتصد و", "nohsado": "نهصد و",
+              "hezaro": "هزار و", "milliono": "میلیون و", "milliardo": "میلیارد و"
           }
 
-          def trim_silence(audio, thresh=-42.0):
-              start = detect_leading_silence(audio, silence_threshold=thresh)
-              end = detect_leading_silence(audio.reverse(), silence_threshold=thresh)
-              dur = len(audio)
-              return audio[start:dur - end] if dur > (start + end) else audio
+          def trim_audio(audio_seg):
+              start = detect_leading_silence(audio_seg, silence_threshold=-40.0)
+              end = detect_leading_silence(audio_seg.reverse(), silence_threshold=-40.0)
+              d = len(audio_seg)
+              return audio_seg[start:d - end] if d > (start + end) else audio_seg
 
-          async def record(name, text):
-              out = os.path.join(AUDIO_DIR, f"{name}.mp3")
-              tts = edge_tts.Communicate(text=text, voice=VOICE, rate=RATE, pitch=PITCH)
-              buf = bytearray()
+          async def generate_file(key, text):
+              out_path = os.path.join(AUDIO_DIR, f"{key}.mp3")
+              tts = edge_tts.Communicate(text=text, voice="fa-IR-DilaraNeural", rate="+14%", pitch="+1Hz")
+              data = bytearray()
               async for chunk in tts.stream():
                   if chunk["type"] == "audio":
-                      buf.extend(chunk["data"])
-              seg = AudioSegment.from_file(io.BytesIO(buf), format="mp3")
-              trimmed = trim_silence(seg)
-              trimmed.export(out, format="mp3", bitrate="128k")
-              print(f"Generated: {name}.mp3 ({len(trimmed)}ms)")
+                      data.extend(chunk["data"])
+              seg = AudioSegment.from_file(io.BytesIO(data), format="mp3")
+              trimmed = trim_audio(seg)
+              trimmed.export(out_path, format="mp3", bitrate="128k")
+              print(f"OK: {key}.mp3")
 
           async def main():
-              tasks = [record(k, v) for k, v in PHRASES.items()]
-              await asyncio.gather(*tasks)
+              # اجرای پایدار برای جلوگیری از خطای بلاک مایکروسافت
+              for k, v in PHRASES.items():
+                  await generate_file(k, v)
+                  await asyncio.sleep(0.1)
 
           asyncio.run(main())
           EOF
 
-      - name: Commit and Push Voice Files
+      - name: Commit and Push
         run: |
-          git config --global user.name "ManaSystem Tabriz Studio"
+          git config --global user.name "ManaSystemStudio"
           git config --global user.email "studio@manaos.ir"
           git add audio/*.mp3
-          git commit -m "Auto-generate voice bank (Zero-Conjunction Masterpiece)" || exit 0
+          git commit -m "Generate Natural Humanized Voice Bank" || exit 0
           git push
