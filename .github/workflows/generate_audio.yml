@@ -1,125 +1,134 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-استودیو هوشمند ماناسیستم تبریز ۲۰۲۶
-طراحی، فرمولاسیون صوتی و معماری: مهندس صمد مرامی 🦅
-تولید بانک صوتی استودیویی بدون حرف «و» - تلفظ اختصاصی «او»
-"""
+name: ManaSystem Studio Voice Generator 2026
 
-import asyncio
-import os
-import io
-import edge_tts
-from pydub import AudioSegment
-from pydub.silence import detect_leading_silence
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
 
-VOICE = "fa-IR-DilaraNeural"
-RATE = "+18%"   # سرعت تند و ژورنالیستی گوینده
-PITCH = "+1Hz"
+permissions:
+  contents: write
 
-AUDIO_DIR = os.path.join(os.path.dirname(__file__), "audio")
-os.makedirs(AUDIO_DIR, exist_ok=True)
+jobs:
+  build-voice-bank:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-# دیکشنری واژگان استودیویی - حذف کامل «و» و ثبت قطعی «او»
-PHRASES = {
-    # حروف و علائم ربط - اتصال پیوسته فقط با «او»
-    "o": "او",
-    "va": "او",       # جهت پوشش کامل نسخه‌های قبلی تا هیچ‌وقت «وَ» ادا نشود
-    
-    # مقادیر و دسته‌ها
-    "sefr": "صفر",
-    "yek": "یک",
-    "do": "دو",
-    "se": "سه",
-    "chahar": "چهار",
-    "panj": "پنج",
-    "shesh": "شش",
-    "haft": "هفت",
-    "hasht": "هشت",
-    "noh": "نه",
-    "dah": "ده",
-    "yazdah": "یازده",
-    "davazdah": "دوازده",
-    "sizdah": "سیزده",
-    "chahardah": "چهارده",
-    "panzdah": "پانزده",
-    "shanzdah": "شانزده",
-    "hefdah": "هفده",
-    "hejdah": "هجده",
-    "noozdah": "نوزده",
-    
-    # دهگان‌ها
-    "bist": "بیست",
-    "si": "سی",
-    "chehel": "چهل",
-    "panjah": "پنجاه",
-    "shast": "شصت",
-    "haftad": "هفتاد",
-    "hashtad": "هشتاد",
-    "navad": "نود",
-    
-    # صدگان‌ها
-    "sad": "صد",
-    "divist": "دویست",
-    "sisad": "سیصد",
-    "chaharsad": "چهارصد",
-    "pansad": "پانصد",
-    "sheshsad": "ششصد",
-    "haftsad": "هفتصد",
-    "hashtsad": "هشتصد",
-    "nohsad": "نهصد",
-    
-    # مقیاس‌های عددی و پولی
-    "hezar": "هزار",
-    "million": "میلیون",
-    "milliard": "میلیارد",
-    "trillion": "تریلیون",
-    "toman": "تومان",
-    "rial": "ریال",
-    
-    # کلیدواژه‌های سیستمی و اعلان‌ها
-    "mablagh": "مبلغ",
-    "mojoodi": "موجودی",
-    "daryaft_shod": "دریافت شد",
-    "variz_shod": "واریز شد",
-    "bardasht_shod": "برداشت شد",
-    "khataye_ertebat": "خطای ارتباط با سامانه",
-    "amaliat_movafagh": "عملیات با موفقیت انجام شد",
-    "d1_hamgam": "دیتابیس ابری همگام است",
-    "taeed": "تایید"
-}
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
 
-def trim_audio_silence(audio_seg, silence_thresh=-42.0):
-    start_trim = detect_leading_silence(audio_seg, silence_threshold=silence_thresh)
-    end_trim = detect_leading_silence(audio_seg.reverse(), silence_threshold=silence_thresh)
-    duration = len(audio_seg)
-    trimmed = audio_seg[start_trim:duration - end_trim]
-    return trimmed if len(trimmed) > 40 else audio_seg
+      - name: Install System Audio Tools & Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install edge-tts pydub
 
-async def generate_token(filename, text):
-    out_path = os.path.join(AUDIO_DIR, f"{filename}.mp3")
-    tts = edge_tts.Communicate(text=text, voice=VOICE, rate=RATE, pitch=PITCH)
-    
-    mp3_data = bytearray()
-    async for chunk in tts.stream():
-        if chunk["type"] == "audio":
-            mp3_data.extend(chunk["data"])
-            
-    audio = AudioSegment.from_file(io.BytesIO(mp3_data), format="mp3")
-    trimmed = trim_audio_silence(audio)
-    
-    # برای کلمه ربط «او»، انتهای صدا کمی نرم‌تر و کوتاه تنظیم می‌شود تا بدون فاصله به عدد بعدی بچسبد
-    if filename in ["o", "va"]:
-        trimmed = trimmed[:min(len(trimmed), 220)]
-        
-    trimmed.export(out_path, format="mp3", bitrate="128k")
-    print(f" [OK] {filename}.mp3 -> '{text}' ({len(trimmed)}ms)")
+      - name: Generate & Trim Studio Audio Tokens
+        run: |
+          python - << 'EOF'
+          import asyncio
+          import os
+          import io
+          import edge_tts
+          from pydub import AudioSegment
+          from pydub.silence import detect_leading_silence
 
-async def main():
-    print(" شروع ضبط فرکانس‌های صوتی استودیویی ماناسیستم تبریز (بدون حرف و - تلفظ قطعی او)...")
-    tasks = [generate_token(fn, txt) for fn, txt in PHRASES.items()]
-    await asyncio.gather(*tasks)
-    print(" تمام توکن‌ها با موفقیت تولید و سکوت‌های اضافی قیچی شدند.")
+          VOICE = "fa-IR-DilaraNeural"
+          RATE = "+18%"
+          PITCH = "+1Hz"
 
-if __name__ == "__main__":
-    asyncio.run(main())
+          AUDIO_DIR = os.path.join(os.getcwd(), "audio")
+          os.makedirs(AUDIO_DIR, exist_ok=True)
+
+          PHRASES = {
+              "sefr": "صفر",
+              "yek": "یک",
+              "do": "دو",
+              "se": "سه",
+              "chahar": "چهار",
+              "panj": "پنج",
+              "shesh": "شش",
+              "haft": "هفت",
+              "hasht": "هشت",
+              "noh": "نه",
+              "dah": "ده",
+              "yazdah": "یازده",
+              "davazdah": "دوازده",
+              "sizdah": "سیزده",
+              "chahardah": "چهارده",
+              "panzdah": "پانزده",
+              "shanzdah": "شانزده",
+              "hefdah": "هفده",
+              "hejdah": "هجده",
+              "noozdah": "نوزده",
+              "bist": "بیست",
+              "si": "سی",
+              "chehel": "چهل",
+              "panjah": "پنجاه",
+              "shast": "شصت",
+              "haftad": "هفتاد",
+              "hashtad": "هشتاد",
+              "navad": "نود",
+              "sad": "صد",
+              "divist": "دویست",
+              "sisad": "سیصد",
+              "chaharsad": "چهارصد",
+              "pansad": "پانصد",
+              "sheshsad": "ششصد",
+              "haftsad": "هفتصد",
+              "hashtsad": "هشتصد",
+              "nohsad": "نهصد",
+              "hezar": "هزار",
+              "million": "میلیون",
+              "milliard": "میلیارد",
+              "trillion": "تریلیون",
+              "toman": "تومان",
+              "rial": "ریال",
+              "mablagh": "مبلغ",
+              "mojoodi": "موجودی",
+              "daryaft_shod": "دریافت شد",
+              "variz_shod": "واریز شد",
+              "bardasht_shod": "برداشت شد",
+              "khataye_ertebat": "خطای ارتباط با سامانه",
+              "amaliat_movafagh": "عملیات با موفقیت انجام شد",
+              "d1_hamgam": "دیتابیس ابری همگام است",
+              "taeed": "تایید"
+          }
+
+          def trim_silence(audio, thresh=-42.0):
+              start = detect_leading_silence(audio, silence_threshold=thresh)
+              end = detect_leading_silence(audio.reverse(), silence_threshold=thresh)
+              dur = len(audio)
+              return audio[start:dur - end] if dur > (start + end) else audio
+
+          async def record(name, text):
+              out = os.path.join(AUDIO_DIR, f"{name}.mp3")
+              tts = edge_tts.Communicate(text=text, voice=VOICE, rate=RATE, pitch=PITCH)
+              buf = bytearray()
+              async for chunk in tts.stream():
+                  if chunk["type"] == "audio":
+                      buf.extend(chunk["data"])
+              seg = AudioSegment.from_file(io.BytesIO(buf), format="mp3")
+              trimmed = trim_silence(seg)
+              trimmed.export(out, format="mp3", bitrate="128k")
+              print(f"Generated: {name}.mp3 ({len(trimmed)}ms)")
+
+          async def main():
+              tasks = [record(k, v) for k, v in PHRASES.items()]
+              await asyncio.gather(*tasks)
+
+          asyncio.run(main())
+          EOF
+
+      - name: Commit and Push Voice Files
+        run: |
+          git config --global user.name "ManaSystem Tabriz Studio"
+          git config --global user.email "studio@manaos.ir"
+          git add audio/*.mp3
+          git commit -m "Auto-generate voice bank (Zero-Conjunction Masterpiece)" || exit 0
+          git push
